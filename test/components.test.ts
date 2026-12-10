@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { visibleWidth } from "@earendil-works/pi-tui";
-import type { Component } from "@earendil-works/pi-tui";
+import type { Component, TuiMouseEvent } from "@earendil-works/pi-tui";
 import { CompactLine, EmptyComponent, FoldableProse, GutteredComponent } from "../src/components.ts";
 import { gutterWidth } from "../src/row.ts";
 import { fakeTheme, fakeTimers, plain, plainTheme, testPainter } from "../test/test-support.ts";
@@ -194,11 +194,40 @@ describe("GutteredComponent", () => {
     wrapper.invalidate();
     assert.equal(invalidated, 1);
   });
+
+  it("forwards mouse events to the inner component shifted past the gutter", () => {
+    const received: TuiMouseEvent[] = [];
+    const inner: Component = {
+      render: () => ["code"],
+      invalidate() {},
+      handleMouse(event) {
+        received.push(event);
+        return { handled: true };
+      },
+    };
+    const gutter = painter.outputGutter();
+    const inset = gutterWidth(plain(gutter));
+    const wrapper = new GutteredComponent(inner, gutter);
+    wrapper.render(60);
+
+    const onGutter: TuiMouseEvent = {
+      type: "click", button: "left", x: inset - 1, y: 0, screenX: inset - 1, screenY: 0,
+      width: 60, height: 1, shift: false, alt: false, ctrl: false,
+    };
+    assert.equal(wrapper.handleMouse(onGutter), undefined, "clicks on the gutter itself are ignored");
+    assert.equal(received.length, 0);
+
+    const onContent: TuiMouseEvent = { ...onGutter, x: inset + 5, screenX: inset + 5 };
+    assert.equal(wrapper.handleMouse(onContent)?.handled, true);
+    assert.equal(received.length, 1);
+    assert.equal(received[0].x, 5);
+    assert.equal(received[0].width, 60 - inset);
+  });
 });
 
 describe("FoldableProse header", () => {
-  const click = (y: number) =>
-    ({ type: "click", button: "left", x: 3, y, screenX: 3, screenY: y, width: 80, height: 3, shift: false, alt: false, ctrl: false }) as const;
+  const click = (y: number, height = 3): TuiMouseEvent =>
+    ({ type: "click", button: "left", x: 3, y, screenX: 3, screenY: y, width: 80, height, shift: false, alt: false, ctrl: false });
 
   it("draws header, one blank line, then the native output; only y=0 folds (gutter off)", () => {
     const bare = testPainter({ gutter: false }, plainTheme());
@@ -210,5 +239,82 @@ describe("FoldableProse header", () => {
     assert.equal(prose.handleMouse(click(1)), undefined, "the blank line is not ours");
     assert.equal(prose.handleMouse(click(2)), undefined, "the native output is not ours");
     assert.deepEqual(calls, [true]);
+  });
+
+  it("forwards clicks on unfolded prose to inner.handleMouse (no header)", () => {
+    const received: TuiMouseEvent[] = [];
+    const inner: Component = {
+      render: () => ["line 0", "line 1 [Copy]"],
+      invalidate() {},
+      handleMouse(event) {
+        received.push(event);
+        return event.y === 1 ? { handled: true } : undefined;
+      },
+    };
+    const prose = new FoldableProse(inner, () => undefined, () => undefined, () => false);
+    prose.render(80);
+
+    assert.equal(prose.handleMouse(click(0, 2)), undefined, "unhandled clicks fall through");
+    assert.equal(prose.handleMouse(click(1, 2))?.handled, true, "handled clicks return inner result");
+    assert.deepEqual(received.map((e) => ({ y: e.y, height: e.height })), [
+      { y: 0, height: 2 },
+      { y: 1, height: 2 },
+    ]);
+  });
+
+  it("shifts y and height past header + blank line when forwarding to inner.handleMouse", () => {
+    const bare = testPainter({ gutter: false }, plainTheme());
+    const foldCalls: boolean[] = [];
+    const received: TuiMouseEvent[] = [];
+    const inner: Component = {
+      render: () => ["code header [Copy]", "code body"],
+      invalidate() {},
+      handleMouse(event) {
+        received.push(event);
+        return event.y === 0 ? { handled: true } : undefined;
+      },
+    };
+    const prose = new FoldableProse(inner, () => undefined, () => bare.header(), (onHeader) => (foldCalls.push(onHeader), onHeader));
+    prose.render(80);
+
+    assert.equal(prose.handleMouse(click(0, 4))?.handled, true, "header click folds");
+    assert.equal(prose.handleMouse(click(1, 4)), undefined, "blank separator is not forwarded");
+    assert.equal(prose.handleMouse(click(2, 4))?.handled, true, "first inner row maps to y=0");
+    assert.equal(prose.handleMouse(click(3, 4)), undefined, "unhandled inner click still returns undefined");
+    assert.deepEqual(foldCalls, [true]);
+    assert.deepEqual(received.map((e) => ({ y: e.y, height: e.height })), [
+      { y: 0, height: 2 },
+      { y: 1, height: 2 },
+    ]);
+  });
+
+  it("does not forward mouse events to inner when folded into a summary or hidden", () => {
+    let innerCalls = 0;
+    const inner: Component = {
+      render: () => ["hidden body"],
+      invalidate() {},
+      handleMouse() {
+        innerCalls++;
+        return { handled: true };
+      },
+    };
+    let mode: "summary" | "hidden" = "summary";
+    const foldCalls: boolean[] = [];
+    const prose = new FoldableProse(
+      inner,
+      () => (mode === "summary" ? widthPainter.labeled({ label: "Worked for 3s" }) : null),
+      () => undefined,
+      (onHeader) => (foldCalls.push(onHeader), true),
+    );
+
+    prose.render(80);
+    assert.equal(prose.handleMouse(click(0, 1))?.handled, true);
+    assert.deepEqual(foldCalls, [false]);
+    assert.equal(innerCalls, 0);
+
+    mode = "hidden";
+    prose.render(80);
+    assert.equal(prose.handleMouse(click(0, 1)), undefined);
+    assert.equal(innerCalls, 0);
   });
 });

@@ -164,9 +164,12 @@ export class FoldableProse implements Component {
   private resolve: (width: number) => Row | null | undefined;
   private header: () => Row | undefined;
   private click: (onHeader: boolean) => boolean;
-  /** What the last render drew: a folded summary, or a header line above native output. */
+  /** What the last render drew: a folded summary, hidden, or native output (optionally headed). */
   private summary = false;
+  private showingInner = false;
   private headed = false;
+  private headerRows = 0;
+  private innerHeight = 0;
 
   /**
    * `header` is the opened-run header to draw above the native output; `click`
@@ -188,20 +191,44 @@ export class FoldableProse implements Component {
   render(width: number): string[] {
     const row = this.resolve(width);
     this.summary = row !== undefined && row !== null;
+    this.showingInner = row === undefined;
     const header = row === undefined ? this.header() : undefined;
     this.headed = header !== undefined;
-    if (row !== undefined) return renderRow(row, width);
-    return header ? [...renderRow(header, width), "", ...this.inner.render(width)] : this.inner.render(width);
+    if (row !== undefined) {
+      this.headerRows = 0;
+      this.innerHeight = 0;
+      return renderRow(row, width);
+    }
+    const innerLines = this.inner.render(width);
+    this.innerHeight = innerLines.length;
+    if (!header) {
+      this.headerRows = 0;
+      return [...innerLines];
+    }
+    const headerLines = renderRow(header, width);
+    this.headerRows = headerLines.length + 1;
+    return [...headerLines, "", ...innerLines];
   }
 
-  // Only the summary or the header line is clickable; the native output below
-  // keeps whatever click behavior its own host (e.g. a thinking MouseRegion) has.
-  // `y` is local to THIS component, like CompactLine's.
+  // Clicks on the summary or header line go to `click`; events on the native
+  // output below are forwarded to `inner.handleMouse` with header rows shifted
+  // out so interactive inner components (such as code-block copy buttons) keep
+  // working while unhandled clicks still fall through to Pi's host (e.g. a
+  // thinking MouseRegion). `y` is local to THIS component, like CompactLine's.
   handleMouse(event: TuiMouseEvent): TuiMouseEventResult | undefined {
-    if (event.type !== "click" || event.button !== "left") return undefined;
-    const onHeader = this.headed && event.y === 0;
-    if (!this.summary && !onHeader) return undefined;
-    return this.click(onHeader) ? { handled: true } : undefined;
+    const isLeftClick = event.type === "click" && event.button === "left";
+    if (this.summary) {
+      return isLeftClick && this.click(false) ? { handled: true } : undefined;
+    }
+    if (!this.showingInner) return undefined;
+    if (this.headed && event.y === 0) {
+      return isLeftClick && this.click(true) ? { handled: true } : undefined;
+    }
+    if (event.y < this.headerRows) return undefined;
+    const innerEvent = this.headerRows > 0
+      ? { ...event, y: event.y - this.headerRows, height: this.innerHeight }
+      : event;
+    return this.inner.handleMouse?.(innerEvent);
   }
 
   invalidate(): void {
@@ -250,6 +277,14 @@ export class GutteredComponent implements Component {
   render(width: number): string[] {
     const lines = this.inner.render(Math.max(1, width - gutterWidth(this.gutterText)));
     return lines.map((line) => this.gutterText + line);
+  }
+
+  handleMouse(event: TuiMouseEvent): TuiMouseEventResult | undefined {
+    const inset = gutterWidth(this.gutterText);
+    if (event.x < inset) return undefined;
+    return this.inner.handleMouse?.(
+      inset > 0 ? { ...event, x: event.x - inset, width: Math.max(1, event.width - inset) } : event,
+    );
   }
 
   invalidate(): void {

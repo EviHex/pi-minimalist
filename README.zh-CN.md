@@ -81,6 +81,6 @@ pi install npm:pi-minimalist
 
 ## 兼容性
 
-已在 Pi **1.0.0** 上测试。Pi 的更新可能影响渲染兼容性;请[反馈问题](https://github.com/EviHex/pi-minimalist/issues),并附上你的 Pi 版本、终端和一张截图。
+已在 Pi **1.9.0** 上测试。Pi 的更新可能影响渲染兼容性;请[反馈问题](https://github.com/EviHex/pi-minimalist/issues),并附上你的 Pi 版本、终端和一张截图。
 
 [MIT 许可证](LICENSE)。

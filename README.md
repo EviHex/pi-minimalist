@@ -79,6 +79,6 @@ To disable the extension completely, run `pi config`, disable pi-minimalist, and
 
 ## Compatibility
 
-Tested with Pi **1.0.0**. Pi updates can affect rendering compatibility; [report a problem](https://github.com/EviHex/pi-minimalist/issues) with your Pi version, terminal, and a screenshot.
+Tested with Pi **1.9.0**. Pi updates can affect rendering compatibility; [report a problem](https://github.com/EviHex/pi-minimalist/issues) with your Pi version, terminal, and a screenshot.
 
 [MIT licensed](LICENSE).

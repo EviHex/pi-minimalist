@@ -81,6 +81,6 @@ Pour désactiver complètement l'extension, lancez `pi config`, désactivez pi-m
 
 ## Compatibilité
 
-Testé avec Pi **1.0.0**. Les mises à jour de Pi peuvent affecter la compatibilité du rendu ; [signalez un problème](https://github.com/EviHex/pi-minimalist/issues) en indiquant votre version de Pi, votre terminal et une capture d'écran.
+Testé avec Pi **1.9.0**. Les mises à jour de Pi peuvent affecter la compatibilité du rendu ; [signalez un problème](https://github.com/EviHex/pi-minimalist/issues) en indiquant votre version de Pi, votre terminal et une capture d'écran.
 
 [Licence MIT](LICENSE).

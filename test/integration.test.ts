@@ -126,7 +126,7 @@ describe("installed Pi integration", { skip: PI_ROOT ? false : "PI_ROOT not set"
     // Structural signals the thinking wrapper matches on (see core-patch.ts:
     // instanceof is unreliable because the bundle inlines its own pi-tui copy).
     const { MouseRegion, Markdown, Spacer, Text, getMarkdownTheme } = {
-      ...(await import(`${PI_ROOT}/node_modules/@earendil-works/pi-tui/dist/index.js`)),
+      ...(await import("@earendil-works/pi-tui")),
       ...(await import(`${PI_ROOT}/dist/modes/interactive/theme/theme.js`)),
     } as any;
     const region = new MouseRegion(new Text("x", 0, 0), () => undefined);

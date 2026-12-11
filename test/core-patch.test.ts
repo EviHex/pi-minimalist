@@ -1062,7 +1062,7 @@ describe("runtime core patches against real Pi components", { skip: PI_ROOT ? fa
 
   it("keeps image children after switching shells", async () => {
     const { components, newTool, builtIn } = await loadPi();
-    const { getCapabilities, setCapabilities } = await import(`${PI_ROOT}/node_modules/@earendil-works/pi-tui/dist/index.js`);
+    const { getCapabilities, setCapabilities } = await import("@earendil-works/pi-tui");
     const caps = getCapabilities();
     setCapabilities({ ...caps, images: "iterm2" });
     try {

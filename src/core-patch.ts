@@ -432,6 +432,12 @@ function wrapThinkingRun(ctx: Decorating, region: any, blocks: string[], runInde
   const id = b.observeThinking(component, runIndex, isStreaming, hidden, message.timestamp);
 
   if (!compact) {
+    // Pi 1.9+ reuses cached Markdown instances across updateContent() calls
+    // via markdownSlots, so restore the native theme when toggling back off.
+    if (!hidden && inner.theme !== component.markdownTheme) {
+      inner.theme = component.markdownTheme;
+      inner.invalidate?.();
+    }
     // Native thinking still participates in the separately enabled activity
     // fold, just like native prose. Otherwise keep Pi's component untouched.
     if (id && theme) region.child = foldable(ctx, inner, id);
@@ -444,9 +450,10 @@ function wrapThinkingRun(ctx: Decorating, region: any, blocks: string[], runInde
     // existing click handler (and therefore the expand/collapse toggle).
     region.child = b.thinkingPreview(blocks.join("\n"), theme, isStreaming, component, runIndex);
   } else {
-    // Markdown reads its (TS-private) theme at render time, and this runs
-    // before the first render, so recoloring in place needs no reconstruction.
+    // Markdown reads its (TS-private) theme at render time; invalidate so a
+    // slot-cached instance drops lines rendered under the native theme.
     inner.theme = b.thinkingMarkdownTheme(component.markdownTheme, theme);
+    inner.invalidate?.();
     // Host the header like native thinking does, so an opened run's header
     // can sit above this row too.
     if (id) region.child = foldable(ctx, inner, id);

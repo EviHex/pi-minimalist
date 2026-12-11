@@ -3,7 +3,16 @@
   "version": "1.0.0",
   "description": "Compact one-line tool and thinking rows for Pi's interactive transcript",
   "keywords": [
-    "pi-package"
+    "pi-package",
+    "compact",
+    "collapse",
+    "fold",
+    "transcript",
+    "tool-calls",
+    "thinking",
+    "minimal",
+    "quiet",
+    "tui"
   ],
   "license": "MIT",
   "author": "Pinglei He",

@@ -94,12 +94,23 @@ export function readBridge(): Bridge | undefined {
  */
 export type SharedState = { config: Config; grouping: RunGrouping };
 
+/** Structural checks: Pi's jiti `/reload` creates fresh class constructors, so `instanceof` fails across reloads. */
+function isConfigLike(value: unknown): value is Config {
+  return typeof (value as Config | undefined)?.get === "function"
+    && typeof (value as Config | undefined)?.replace === "function";
+}
+
+function isGroupingLike(value: unknown): value is RunGrouping {
+  return typeof (value as RunGrouping | undefined)?.observe === "function"
+    && typeof (value as RunGrouping | undefined)?.rowFor === "function";
+}
+
 /** Adopt the previous load's state, or start fresh. */
 export function sharedState(settings?: ConstructorParameters<typeof Config>[0]): SharedState {
   const globals = globalThis as Globals;
   const existingConfig = globals[slot("config")];
   const existingGrouping = globals[slot("grouping")];
-  if (existingConfig instanceof Config && existingGrouping instanceof RunGrouping) {
+  if (isConfigLike(existingConfig) && isGroupingLike(existingGrouping)) {
     return { config: existingConfig, grouping: existingGrouping };
   }
   const config = new Config(settings);

@@ -257,11 +257,13 @@ export function createToolRenderer(deps: RendererDeps): ToolRenderer {
       });
       state.originalResult = component;
 
+      const gutter = new Painter(theme, config).outputGutter();
       const wrapper =
         context.lastComponent instanceof GutteredComponent
           ? context.lastComponent
-          : new GutteredComponent(component, new Painter(theme, config).outputGutter());
+          : new GutteredComponent(component, gutter);
       wrapper.setInner(component);
+      wrapper.setGutter(gutter);
       return wrapper;
     },
   };
@@ -320,6 +322,10 @@ function reuseRow(context: CallContext & { lastComponent?: unknown }, timers: Ti
         ? context.state.callLine
         : undefined;
   const component = cached ?? new CompactLine(timers);
+  if (context.state.callLine && context.state.callLine !== component) {
+    // Across `/reload`, `instanceof CompactLine` fails on a surviving row: stop its ticker before replacing it.
+    (context.state.callLine as { stopTicker?: () => void }).stopTicker?.();
+  }
   context.state.callLine = component;
   return component;
 }

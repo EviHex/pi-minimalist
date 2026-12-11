@@ -52,7 +52,7 @@ export class RunGrouping {
   private entries: Entry[] = [];
   private byId = new Map<string, Entry>();
   private ownerIds = new WeakMap<object, number>();
-  private ownerEntries = new Map<number, Set<string>>();
+  private ownerEntries = new WeakMap<object, Set<string>>();
   /** Message identity per owner. Rebuilt components of one message share it, so they share entries. */
   private messageKeys = new WeakMap<object, string>();
   private nextOwnerId = 1;
@@ -191,7 +191,7 @@ export class RunGrouping {
 
   /** Let the host component remove spacer-only output or normalize its summary gap. */
   activityMessageView(owner: object): "normal" | "hidden" | "summary" {
-    const ids = this.ownerEntries.get(this.ownerId(owner));
+    const ids = this.ownerEntries.get(owner);
     if (!ids) return "normal";
     const states = [...ids].map((id) => this.activityState(this.byId.get(id)));
     if (states.includes("summary")) return "summary";
@@ -204,7 +204,7 @@ export class RunGrouping {
 
   /** Hide a message's leading spacer only when every one of its rows is hidden. */
   showsMessageSpacer(owner: object): boolean {
-    const entries = this.ownerEntries.get(this.ownerId(owner));
+    const entries = this.ownerEntries.get(owner);
     return !entries || [...entries].some((id) => {
       const entry = this.byId.get(id);
       const activity = this.activityState(entry);
@@ -407,11 +407,10 @@ export class RunGrouping {
   }
 
   private rememberOwnerEntry(owner: object, entryId: string): void {
-    const id = this.ownerId(owner);
-    let entries = this.ownerEntries.get(id);
+    let entries = this.ownerEntries.get(owner);
     if (!entries) {
       entries = new Set();
-      this.ownerEntries.set(id, entries);
+      this.ownerEntries.set(owner, entries);
     }
     entries.add(entryId);
   }

@@ -215,8 +215,12 @@ export class FoldableProse implements Component {
   handleMouse(event: TuiMouseEvent): TuiMouseEventResult | undefined {
     if (this.mode === "hidden") return undefined;
     const onHeader = event.y >= 0 && event.y < this.headerLines;
-    if (this.mode === "summary" || onHeader) {
-      return isLeftClick(event) && this.click(onHeader) ? { handled: true } : undefined;
+    if (this.mode === "summary") {
+      if (event.y < 0 || event.y >= event.height) return undefined;
+      return isLeftClick(event) && this.click(false) ? { handled: true } : undefined;
+    }
+    if (onHeader) {
+      return isLeftClick(event) && this.click(true) ? { handled: true } : undefined;
     }
     const offset = this.headerLines > 0 ? this.headerLines + 1 : 0;
     const y = event.y - offset;
@@ -257,8 +261,8 @@ export class EmptyComponent implements Component {
  */
 export class GutteredComponent implements Component {
   private inner: Component;
-  private readonly gutterText: string;
-  private readonly gutterCols: number;
+  private gutterText: string;
+  private gutterCols: number;
 
   constructor(inner: Component, gutterText: string) {
     this.inner = inner;
@@ -269,6 +273,12 @@ export class GutteredComponent implements Component {
   /** Swap in the newest inner component while keeping this wrapper stable. */
   setInner(inner: Component): void {
     this.inner = inner;
+  }
+
+  /** Refresh the gutter when settings or theme change across renders. */
+  setGutter(gutterText: string): void {
+    this.gutterText = gutterText;
+    this.gutterCols = gutterWidth(gutterText);
   }
 
   render(width: number): readonly string[] {

@@ -67,15 +67,27 @@ export function createThinkingPreview(deps: ThinkingDeps): ThinkingPreview {
 
 type MarkdownTheme = Record<string, unknown>;
 
+const thinkingThemeCache = new WeakMap<
+  MarkdownTheme,
+  { theme: ThemeLike; token: string; result: MarkdownTheme }
+>();
+
 /**
  * Keep Markdown structure and styles, but replace every token-specific color
  * with the thinking hue, so expanded thinking reads as one block of reasoning
  * rather than syntax-highlighted code.
+ *
+ * Cached per `(base, theme, thinking token)` so repeated `updateContent()` calls
+ * during streaming can compare `inner.theme !== next` and avoid invalidating
+ * Pi 1.9's incremental Markdown block cache on every token.
  */
 export function singleHueThinkingTheme(base: MarkdownTheme, theme: ThemeLike, config: Config): MarkdownTheme {
+  const token = config.tokens().thinking;
+  const cached = thinkingThemeCache.get(base);
+  if (cached && cached.theme === theme && cached.token === token) return cached.result;
   const painter = new Painter(theme, config);
   const hue = (text: string) => painter.thinkingHue(text);
-  return {
+  const result: MarkdownTheme = {
     ...base,
     heading: hue,
     link: hue,
@@ -96,4 +108,6 @@ export function singleHueThinkingTheme(base: MarkdownTheme, theme: ThemeLike, co
     // cli-highlight injects its own token colors, so bypass it entirely.
     highlightCode: (code: string) => code.split("\n").map(hue),
   };
+  thinkingThemeCache.set(base, { theme, token, result });
+  return result;
 }

@@ -83,4 +83,20 @@ describe("singleHueThinkingTheme", () => {
     ]);
     assert.equal(themed.bold("bold"), "*bold*", "non-color style stays native");
   });
+
+  it("reuses the same theme object while inputs are unchanged and rebuilds on token or theme change", () => {
+    const base = { bold: (text: string) => text };
+    const theme = fakeTheme();
+    const config = testConfig();
+    const first = singleHueThinkingTheme(base, theme, config);
+    assert.equal(singleHueThinkingTheme(base, theme, config), first);
+
+    config.set("tokens", { thinking: "accent" });
+    const recolored = singleHueThinkingTheme(base, theme, config);
+    assert.notEqual(recolored, first);
+    assert.equal((recolored as Record<string, any>).heading("h"), "<accent>h</accent>");
+
+    const otherTheme = fakeTheme();
+    assert.notEqual(singleHueThinkingTheme(base, otherTheme, config), recolored);
+  });
 });

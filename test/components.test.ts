@@ -342,10 +342,12 @@ describe("FoldableProse", () => {
     assert.equal(received[0].y, 0);
     assert.equal(received[0].height, 1);
 
-    // Folded summary: left-click opens fold, non-left / non-click ignored, inner never called.
+    // Folded summary: left-click opens fold, non-left / non-click / out-of-bounds ignored, inner never called.
     state = "summary";
     prose.render(80);
     assert.equal(prose.handleMouse(mouseEvent({ y: 0, height: 1 }))?.handled, true);
+    assert.equal(prose.handleMouse(mouseEvent({ y: -1, height: 1 })), undefined);
+    assert.equal(prose.handleMouse(mouseEvent({ y: 1, height: 1 })), undefined);
     assert.equal(prose.handleMouse(mouseEvent({ y: 0, height: 1, type: "move" })), undefined);
     assert.equal(prose.handleMouse(mouseEvent({ y: 0, height: 1, button: "right" })), undefined);
     assert.deepEqual(foldCalls, [false]);
@@ -357,5 +359,33 @@ describe("FoldableProse", () => {
     assert.equal(prose.handleMouse(mouseEvent({ y: 0, height: 1 })), undefined);
     assert.deepEqual(foldCalls, [false]);
     assert.equal(received.length, 2);
+  });
+});
+
+describe("GutteredComponent live gutter updates", () => {
+  it("updates gutter prefix, inner width, and mouse x offset via setGutter", () => {
+    const received: TuiMouseEvent[] = [];
+    const widths: number[] = [];
+    const inner: Component = {
+      render(width) {
+        widths.push(width);
+        return ["body"];
+      },
+      invalidate() {},
+      handleMouse(event): TuiMouseEventResult {
+        received.push(event);
+        return { handled: true };
+      },
+    };
+    const wrapped = new GutteredComponent(inner, " ▌ ");
+    assert.deepEqual(wrapped.render(20), [" ▌ body"]);
+    assert.equal(widths[0], 17);
+
+    wrapped.setGutter("");
+    assert.deepEqual(wrapped.render(20), ["body"]);
+    assert.equal(widths[1], 20);
+    assert.equal(wrapped.handleMouse(mouseEvent({ x: 0, width: 20 }))?.handled, true);
+    assert.equal(received[0].x, 0);
+    assert.equal(received[0].width, 20);
   });
 });

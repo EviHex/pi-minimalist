@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { visibleWidth } from "@earendil-works/pi-tui";
-import type { Component } from "@earendil-works/pi-tui";
+import type { Component, TuiMouseEvent, TuiMouseEventResult } from "@earendil-works/pi-tui";
 import { CompactLine, EmptyComponent, FoldableProse, GutteredComponent } from "../src/components.ts";
 import { gutterWidth } from "../src/row.ts";
 import { fakeTheme, fakeTimers, plain, plainTheme, testPainter } from "../test/test-support.ts";
@@ -20,6 +20,26 @@ function fixedLines(lines: string[], onRender?: (width: number) => void): Compon
       return lines;
     },
     invalidate() {},
+  };
+}
+
+function mouseEvent(over: Partial<TuiMouseEvent> = {}): TuiMouseEvent {
+  const type = over.type ?? "click";
+  const x = over.x ?? 3;
+  const y = over.y ?? 0;
+  return {
+    type,
+    button: over.button ?? (type === "move" ? "none" : "left"),
+    x,
+    y,
+    screenX: over.screenX ?? x,
+    screenY: over.screenY ?? y,
+    width: over.width ?? 80,
+    height: over.height ?? 2,
+    shift: false,
+    alt: false,
+    ctrl: false,
+    ...over,
   };
 }
 
@@ -100,8 +120,7 @@ describe("CompactLine", () => {
 });
 
 describe("CompactLine header", () => {
-  const click = (y: number) =>
-    ({ type: "click", button: "left", x: 3, y, screenX: 3, screenY: y, width: 80, height: 2, shift: false, alt: false, ctrl: false }) as const;
+  const click = (y: number) => mouseEvent({ y });
 
   it("draws the header above the row and routes only a y=0 click to close", () => {
     const calls: boolean[] = [];
@@ -194,21 +213,149 @@ describe("GutteredComponent", () => {
     wrapper.invalidate();
     assert.equal(invalidated, 1);
   });
+
+  it("forwards mouse events inside content with x and width shifted by gutter, ignoring gutter and out-of-bounds events", () => {
+    const received: TuiMouseEvent[] = [];
+    const inner: Component = {
+      render: () => ["line 0", "line 1"],
+      invalidate() {},
+      handleMouse(event): TuiMouseEventResult | undefined {
+        received.push(event);
+        return event.y === 0 ? { handled: true } : undefined;
+      },
+    };
+    const wrapper = new GutteredComponent(inner, painter.outputGutter());
+    wrapper.render(40);
+
+    // Clicks in the 3-column gutter (x = 0..2), narrow widths (<= gutter), or out of bounds are ignored.
+    for (const bad of [
+      mouseEvent({ x: 0, width: 40 }),
+      mouseEvent({ x: 2, width: 40 }),
+      mouseEvent({ x: 40, width: 40 }),
+      mouseEvent({ x: 5, y: -1, width: 40 }),
+      mouseEvent({ x: 5, y: 2, width: 40 }),
+      mouseEvent({ x: 3, width: 3 }),
+    ]) {
+      assert.equal(wrapper.handleMouse(bad), undefined);
+    }
+    assert.equal(received.length, 0);
+
+    // Content click forwards with x - 3 and width - 3 while keeping screen coordinates intact.
+    const hit = wrapper.handleMouse(mouseEvent({ x: 3, y: 0, screenX: 13, screenY: 5, width: 40 }));
+    assert.equal(hit?.handled, true);
+    assert.equal(received.length, 1);
+    assert.equal(received[0].x, 0);
+    assert.equal(received[0].width, 37);
+    assert.equal(received[0].screenX, 13);
+    assert.equal(received[0].screenY, 5);
+
+    // Non-click events (e.g. hover move) also forward; unhandled returns undefined.
+    assert.equal(wrapper.handleMouse(mouseEvent({ x: 8, y: 1, type: "move", width: 40 })), undefined);
+    assert.equal(received.length, 2);
+    assert.equal(received[1].type, "move");
+    assert.equal(received[1].x, 5);
+
+    // Empty gutter passes coordinates unchanged; static inner returns undefined safely.
+    const bare = new GutteredComponent(inner, "");
+    bare.render(40);
+    assert.equal(bare.handleMouse(mouseEvent({ x: 0, width: 40 }))?.handled, true);
+    assert.equal(received[2].x, 0);
+    assert.equal(received[2].width, 40);
+
+    const staticWrapper = new GutteredComponent(fixedLines(["plain"]), painter.outputGutter());
+    assert.equal(staticWrapper.handleMouse(mouseEvent({ x: 5, width: 40 })), undefined);
+  });
 });
 
-describe("FoldableProse header", () => {
-  const click = (y: number) =>
-    ({ type: "click", button: "left", x: 3, y, screenX: 3, screenY: y, width: 80, height: 3, shift: false, alt: false, ctrl: false }) as const;
-
-  it("draws header, one blank line, then the native output; only y=0 folds (gutter off)", () => {
+describe("FoldableProse", () => {
+  it("draws header + blank line above native output, folds on header clicks, and forwards shifted body events", () => {
     const bare = testPainter({ gutter: false }, plainTheme());
-    const calls: boolean[] = [];
-    const inner: Component = { render: () => ["native text"], invalidate() {} };
-    const prose = new FoldableProse(inner, () => undefined, () => bare.header(), (onHeader) => (calls.push(onHeader), onHeader));
-    assert.deepEqual(prose.render(80), ["▾ Expanded · click to fold", "", "native text"]);
-    assert.equal(prose.handleMouse(click(0))?.handled, true);
-    assert.equal(prose.handleMouse(click(1)), undefined, "the blank line is not ours");
-    assert.equal(prose.handleMouse(click(2)), undefined, "the native output is not ours");
-    assert.deepEqual(calls, [true]);
+    const foldCalls: boolean[] = [];
+    const received: TuiMouseEvent[] = [];
+    const inner: Component = {
+      render: () => ["line 0", "line 1"],
+      invalidate() {},
+      handleMouse(event): TuiMouseEventResult | undefined {
+        received.push(event);
+        return event.y === 0 ? { handled: true } : undefined;
+      },
+    };
+    const prose = new FoldableProse(inner, () => undefined, () => bare.header(), (onHeader) => (foldCalls.push(onHeader), onHeader));
+    assert.deepEqual(prose.render(80), ["▾ Expanded · click to fold", "", "line 0", "line 1"]);
+
+    // Header left-click folds; non-left / non-click on header and blank separator are ignored.
+    assert.equal(prose.handleMouse(mouseEvent({ y: 0, height: 4 }))?.handled, true);
+    assert.equal(prose.handleMouse(mouseEvent({ y: 0, height: 4, type: "move" })), undefined);
+    assert.equal(prose.handleMouse(mouseEvent({ y: 0, height: 4, button: "right" })), undefined);
+    assert.equal(prose.handleMouse(mouseEvent({ y: 1, height: 4 })), undefined);
+    assert.deepEqual(foldCalls, [true]);
+    assert.equal(received.length, 0);
+
+    // Body events shift y and height past header + blank line; unhandled events fall through to Pi.
+    assert.equal(prose.handleMouse(mouseEvent({ y: 2, height: 4 }))?.handled, true);
+    assert.equal(prose.handleMouse(mouseEvent({ y: 3, height: 4 })), undefined);
+    assert.deepEqual(received.map((e) => ({ y: e.y, height: e.height })), [
+      { y: 0, height: 2 },
+      { y: 1, height: 2 },
+    ]);
+
+    // Out-of-bounds y does not reach inner; static inner returns undefined safely.
+    assert.equal(prose.handleMouse(mouseEvent({ y: -1, height: 4 })), undefined);
+    assert.equal(prose.handleMouse(mouseEvent({ y: 4, height: 4 })), undefined);
+    assert.equal(received.length, 2);
+
+    const staticProse = new FoldableProse(fixedLines(["native text"]), () => undefined, () => bare.header(), () => true);
+    staticProse.render(80);
+    assert.equal(staticProse.handleMouse(mouseEvent({ y: 2, height: 3 })), undefined);
+  });
+
+  it("forwards mouse events directly without header, and blocks them before render, when folded, or when hidden", () => {
+    const received: TuiMouseEvent[] = [];
+    const foldCalls: boolean[] = [];
+    const inner: Component = {
+      render: () => ["code line"],
+      invalidate() {},
+      handleMouse(event): TuiMouseEventResult {
+        received.push(event);
+        return { handled: true };
+      },
+    };
+
+    let state: "native" | "summary" | "hidden" = "native";
+    const prose = new FoldableProse(
+      inner,
+      () => (state === "native" ? undefined : state === "hidden" ? null : widthPainter.labeled({ label: "summary" })),
+      () => undefined,
+      (onHeader) => (foldCalls.push(onHeader), true),
+    );
+
+    // Before first render (hidden): neither folds nor forwards.
+    assert.equal(prose.handleMouse(mouseEvent({ y: 0, height: 1 })), undefined);
+    assert.equal(foldCalls.length, 0);
+    assert.equal(received.length, 0);
+
+    // Native without header: forwards click and move directly.
+    prose.render(80);
+    assert.equal(prose.handleMouse(mouseEvent({ y: 0, height: 1 }))?.handled, true);
+    assert.equal(prose.handleMouse(mouseEvent({ y: 0, height: 1, type: "move" }))?.handled, true);
+    assert.equal(received.length, 2);
+    assert.equal(received[0].y, 0);
+    assert.equal(received[0].height, 1);
+
+    // Folded summary: left-click opens fold, non-left / non-click ignored, inner never called.
+    state = "summary";
+    prose.render(80);
+    assert.equal(prose.handleMouse(mouseEvent({ y: 0, height: 1 }))?.handled, true);
+    assert.equal(prose.handleMouse(mouseEvent({ y: 0, height: 1, type: "move" })), undefined);
+    assert.equal(prose.handleMouse(mouseEvent({ y: 0, height: 1, button: "right" })), undefined);
+    assert.deepEqual(foldCalls, [false]);
+    assert.equal(received.length, 2);
+
+    // Hidden: nothing handled, neither fold nor inner called.
+    state = "hidden";
+    prose.render(80);
+    assert.equal(prose.handleMouse(mouseEvent({ y: 0, height: 1 })), undefined);
+    assert.deepEqual(foldCalls, [false]);
+    assert.equal(received.length, 2);
   });
 });

@@ -318,10 +318,12 @@ FIRST member (`run.members[0]`, `RunGrouping.headerFor`) whatever its kind; do n
 bring back a "dynamic head" that skips members that cannot host it (the header
 jumped below an expanded thinking row). Hosts: `CompactLine` (tool row, collapsed
 compact thinking) and `FoldableProse` (assistant prose, native thinking, expanded
-compact thinking). Both pass `onHeader = headed && event.y === 0`: header →
-`close()` (the run folds again), anything else → `open()`, which returns false for
-a visible member so Pi expands only that row. `FoldableProse` is clickable only on
-its summary or header line, so Pi's own thinking toggle keeps working. `event.y`
+compact thinking). `CompactLine` passes `onHeader = headed && event.y === 0` and
+`FoldableProse` checks `event.y >= 0 && event.y < headerLines`: header →
+`close()` (the run folds again), summary → `open()`. On native output below the
+header, `FoldableProse` forwards mouse events (with `y` and `height` shifted
+past header + blank line) to `inner.handleMouse`, returning `undefined` when
+unhandled so Pi's own thinking toggle keeps working. `event.y`
 is local to the host (Container subtracts earlier siblings), so never compare it
 with the host's line numbers.
 

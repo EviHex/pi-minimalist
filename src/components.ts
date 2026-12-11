@@ -82,6 +82,10 @@ function renderRow(row: Row | null, width: number): string[] {
   return [paint(truncateToWidth(row.text, room, "…"))];
 }
 
+function isLeftClick(event: TuiMouseEvent): boolean {
+  return event.type === "click" && event.button === "left";
+}
+
 /**
  * One physical terminal line (several for an expanded row) with width-aware
  * truncation and full-width color.
@@ -119,7 +123,7 @@ export class CompactLine implements Component {
   // Pi's MouseRegion asks its child first, so a handled click never reaches
   // the region's own expand/collapse toggle.
   handleMouse(event: TuiMouseEvent): TuiMouseEventResult | undefined {
-    if (event.type !== "click" || event.button !== "left") return undefined;
+    if (!isLeftClick(event)) return undefined;
     // `y` is local to THIS component (Container subtracts earlier siblings).
     return this.click?.(this.headed && event.y === 0) ? { handled: true } : undefined;
   }
@@ -156,17 +160,19 @@ export class CompactLine implements Component {
  * Assistant prose or native thinking that a fold may take over: the resolver
  * returns a Row to draw it instead, `null` to hide it (zero lines), or
  * `undefined` to leave `inner` untouched (with an opened run's header line
- * above it, when `header` supplies one). The header is followed by one blank line. Clicks on the summary or header go to
- * `click`.
+ * and one blank line above it, when `header` supplies one). Clicks on the
+ * summary or header go to `click`; other mouse events on the native output
+ * forward to `inner`.
  */
 export class FoldableProse implements Component {
   private inner: Component;
   private resolve: (width: number) => Row | null | undefined;
   private header: () => Row | undefined;
   private click: (onHeader: boolean) => boolean;
-  /** What the last render drew: a folded summary, or a header line above native output. */
-  private summary = false;
-  private headed = false;
+  /** What the last render drew: nothing, a folded summary, or `inner` (optionally below a header). */
+  private mode: "hidden" | "summary" | "native" = "hidden";
+  /** Rendered header line count above `inner` (excluding the blank separator) when `mode === "native"`. */
+  private headerLines = 0;
 
   /**
    * `header` is the opened-run header to draw above the native output; `click`
@@ -185,23 +191,39 @@ export class FoldableProse implements Component {
     this.click = click;
   }
 
-  render(width: number): string[] {
+  render(width: number): readonly string[] {
     const row = this.resolve(width);
-    this.summary = row !== undefined && row !== null;
-    const header = row === undefined ? this.header() : undefined;
-    this.headed = header !== undefined;
-    if (row !== undefined) return renderRow(row, width);
-    return header ? [...renderRow(header, width), "", ...this.inner.render(width)] : this.inner.render(width);
+    if (row !== undefined) {
+      this.mode = row === null ? "hidden" : "summary";
+      this.headerLines = 0;
+      return renderRow(row, width);
+    }
+    this.mode = "native";
+    const header = this.header();
+    if (!header) {
+      this.headerLines = 0;
+      return this.inner.render(width);
+    }
+    const headerLines = renderRow(header, width);
+    this.headerLines = headerLines.length;
+    return [...headerLines, "", ...this.inner.render(width)];
   }
 
-  // Only the summary or the header line is clickable; the native output below
-  // keeps whatever click behavior its own host (e.g. a thinking MouseRegion) has.
-  // `y` is local to THIS component, like CompactLine's.
+  // Summary and header clicks toggle the fold; events on the native output
+  // below forward to `inner` (unhandled events return undefined so Pi's own
+  // thinking MouseRegion keeps working). `y` is local to THIS component.
   handleMouse(event: TuiMouseEvent): TuiMouseEventResult | undefined {
-    if (event.type !== "click" || event.button !== "left") return undefined;
-    const onHeader = this.headed && event.y === 0;
-    if (!this.summary && !onHeader) return undefined;
-    return this.click(onHeader) ? { handled: true } : undefined;
+    if (this.mode === "hidden") return undefined;
+    const onHeader = event.y >= 0 && event.y < this.headerLines;
+    if (this.mode === "summary" || onHeader) {
+      return isLeftClick(event) && this.click(onHeader) ? { handled: true } : undefined;
+    }
+    const offset = this.headerLines > 0 ? this.headerLines + 1 : 0;
+    const y = event.y - offset;
+    const height = event.height - offset;
+    if (y < 0 || y >= height) return undefined;
+    // shortcut: calls inner.handleMouse directly because pi-tui does not export child mouse dispatch (so capture/focus targets this wrapper), upgrade if pi-tui exports one.
+    return this.inner.handleMouse?.({ ...event, y, height });
   }
 
   invalidate(): void {
@@ -235,11 +257,13 @@ export class EmptyComponent implements Component {
  */
 export class GutteredComponent implements Component {
   private inner: Component;
-  private gutterText: string;
+  private readonly gutterText: string;
+  private readonly gutterCols: number;
 
   constructor(inner: Component, gutterText: string) {
     this.inner = inner;
     this.gutterText = gutterText;
+    this.gutterCols = gutterWidth(gutterText);
   }
 
   /** Swap in the newest inner component while keeping this wrapper stable. */
@@ -248,8 +272,16 @@ export class GutteredComponent implements Component {
   }
 
   render(width: number): string[] {
-    const lines = this.inner.render(Math.max(1, width - gutterWidth(this.gutterText)));
+    const lines = this.inner.render(Math.max(1, width - this.gutterCols));
     return lines.map((line) => this.gutterText + line);
+  }
+
+  handleMouse(event: TuiMouseEvent): TuiMouseEventResult | undefined {
+    const x = event.x - this.gutterCols;
+    const width = event.width - this.gutterCols;
+    if (x < 0 || x >= width || event.y < 0 || event.y >= event.height) return undefined;
+    // shortcut: calls inner.handleMouse directly because pi-tui does not export child mouse dispatch (so capture/focus targets this wrapper), upgrade if pi-tui exports one.
+    return this.inner.handleMouse?.({ ...event, x, width });
   }
 
   invalidate(): void {

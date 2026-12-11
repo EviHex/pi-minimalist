@@ -285,7 +285,10 @@ ownership changes but a native self shell stays attached".
 `thinkingAsToolCall` owns BOTH collapsed previews and expanded Markdown
 recoloring. Off keeps Pi's original components (no gutter, no `think` label);
 `patchAssistantMessage` rebuilds from `lastMessage` only when the setting
-changes, keeping click overrides. Native thinking breaks tool-run groups; the
+changes, keeping click overrides. Because Pi 1.9+ reuses cached `Markdown`
+instances across `updateContent()` calls via `markdownSlots`, `wrapThinkingRun`
+restores `inner.theme = component.markdownTheme` when switching back off and
+calls `inner.invalidate?.()` on both transitions. Native thinking breaks tool-run groups; the
 activity fold and streaming expansion still apply. → `core-patch.test.ts`
 "restores exact native thinking rendering and switches existing messages live".
 

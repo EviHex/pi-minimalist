@@ -73,7 +73,8 @@ type MarkdownTheme = Record<string, unknown>;
  * rather than syntax-highlighted code.
  */
 export function singleHueThinkingTheme(base: MarkdownTheme, theme: ThemeLike, config: Config): MarkdownTheme {
-  const hue = (text: string) => theme.fg(config.tokens().thinking, text);
+  const painter = new Painter(theme, config);
+  const hue = (text: string) => painter.thinkingHue(text);
   return {
     ...base,
     heading: hue,

@@ -36,7 +36,7 @@ pi install npm:pi-minimalist
 
 运行 **`/minimalist`** 可以实时修改设置。设置分成三个带标题的部分。树形连线显示哪个设置依赖哪个;子设置只在它上面的设置打开时才显示:
 
-- **外观**:符号集(Unicode 或 ASCII)、每行左侧的彩色竖条,以及工具调用的运行时间。
+- **Appearance**(外观):符号集(Unicode 或 ASCII)、每行左侧的彩色竖条,以及工具调用的运行时间。
 - **One-line rows**(单行显示):**Shrink output blocks to one line** 把工具调用和思考内容都显示为单行。在它下面可以选择哪些工具保留自己的卡片(**Excluded tools**:输入关键字搜索,在工具上按 Enter 即可切换)、运行中的工具调用怎样显示(与其他行合并、单独占一行,或像 Ctrl+O 一样展开),以及(在 **Shrink thinking output** 下面)思考内容在生成时是否展开。两者结束后都可以再保持这个样子几秒(默认 3 秒)。
 - **Merging rows**(合并行):**Merge consecutive rows into one** 把连续的行合并成一条摘要,例如 `read ×2, edit ×1`。在它下面,**Show only the final reply**(只显示最终回复)让最新的回复保持在视线中心,之前的内容折叠成耗时或工具计数。**Apply only to earlier turns**(只用于之前的轮次)让当前这一轮完全可见,直到你发出下一个 prompt。
 
@@ -81,6 +81,6 @@ pi install npm:pi-minimalist
 
 ## 兼容性
 
-已在 Pi **1.9.0** 上测试。Pi 的更新可能影响渲染兼容性;请[反馈问题](https://github.com/EviHex/pi-minimalist/issues),并附上你的 Pi 版本、终端和一张截图。
+已在 Pi **1.9.1** 上测试。Pi 的更新可能影响渲染兼容性;请[反馈问题](https://github.com/EviHex/pi-minimalist/issues),并附上你的 Pi 版本、终端和一张截图。
 
 [MIT 许可证](LICENSE)。

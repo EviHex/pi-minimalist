@@ -145,7 +145,7 @@ export class CompactLine implements Component {
     }
   }
 
-  render(width: number): string[] {
+  render(width: number): readonly string[] {
     const row = this.resolve(width);
     this.headed = row?.header !== undefined;
     return [...(row?.header ? [...renderRow(row.header, width), ""] : []), ...renderRow(row, width)];
@@ -240,7 +240,7 @@ export class FoldableProse implements Component {
  * renderResult slot contract requires.
  */
 export class EmptyComponent implements Component {
-  render(): string[] {
+  render(): readonly string[] {
     return [];
   }
 
@@ -271,7 +271,7 @@ export class GutteredComponent implements Component {
     this.inner = inner;
   }
 
-  render(width: number): string[] {
+  render(width: number): readonly string[] {
     const lines = this.inner.render(Math.max(1, width - this.gutterCols));
     return lines.map((line) => this.gutterText + line);
   }

@@ -34,7 +34,7 @@ const barrier = (id: string) => bridge()?.observeBarrier(id);
 /** Applied-once marker per prototype, so /reload never double-wraps. */
 const PATCHED = Symbol.for("pi.minimalist.corePatched");
 
-function once(target: object, name: string, apply: () => void): void {
+function patchOnce(target: object, name: string, apply: () => void): void {
   const marks = ((target as any)[PATCHED] ??= {});
   if (marks[name]) return;
   apply();
@@ -70,7 +70,7 @@ type ToolExecutionProto = {
   hasRendererDefinition(): boolean;
   getRenderShell(): string;
   createResultFallback(): Component | undefined;
-  render(width: number): string[];
+  render(width: number): readonly string[];
 };
 
 /**
@@ -104,7 +104,7 @@ export function patchToolExecution(proto: ToolExecutionProto): void {
     return renderer?.handles(this.toolName) ? renderer : undefined;
   }
 
-  once(proto, "toolExecution", () => {
+  patchOnce(proto, "toolExecution", () => {
     // Pi attaches exactly one shell after its leading spacer in the constructor.
     // Its getters change live, but updateDisplay() never replaces that child.
     const ownership = new WeakMap<ToolExecutionProto, boolean>();
@@ -190,7 +190,7 @@ export function patchToolExecution(proto: ToolExecutionProto): void {
  * folded run could jump over it. It is a barrier: it only cuts runs.
  */
 export function patchUserMessage(proto: { rebuild(): void }): void {
-  once(proto, "userMessage", () => {
+  patchOnce(proto, "userMessage", () => {
     const nativeRebuild = proto.rebuild;
     // Keyed on the text: Pi builds NEW components for the same messages on every
     // chat rebuild, and a per-component id would append a fresh barrier each time.
@@ -213,7 +213,7 @@ type AssistantProto = {
   isStreaming: boolean;
   lastMessage?: any;
   updateContent(message: any, isStreaming?: boolean): void;
-  render(width: number): string[];
+  render(width: number): readonly string[];
   handleMouse(event: MouseLike): unknown;
 };
 
@@ -277,7 +277,7 @@ function isMouseRegion(value: any): boolean {
  *    time, whether it still belongs.
  */
 export function patchAssistantMessage(proto: AssistantProto): void {
-  once(proto, "assistantMessage", () => {
+  patchOnce(proto, "assistantMessage", () => {
     const nativeUpdateContent = proto.updateContent;
     const nativeRender = proto.render;
     const nativeHandleMouse = proto.handleMouse;
@@ -476,7 +476,7 @@ function wrapSpacer({ bridge: b, component }: Decorating, children: Component[])
 }
 
 /** Exactly one physical blank before a visible activity summary. */
-function withOneLeadingBlank(lines: string[]): string[] {
+function withOneLeadingBlank(lines: readonly string[]): string[] {
   const firstVisible = lines.findIndex((line) => !visiblyBlank(line));
   if (firstVisible === -1) return [];
   if (firstVisible === 0) return ["", ...lines];

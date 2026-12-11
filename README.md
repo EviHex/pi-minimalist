@@ -54,7 +54,7 @@ The **Preset** row at the top of `/minimalist` sets five options at once: **Shri
 | `max` | `full` plus only the final reply (`Worked for …`). |
 | `custom` | Your own values for those five options. |
 
-<img src="docs/presets.png" width="600" alt="Clicking a folded line opens it into rows; clicking one row expands only that row">
+<img src="docs/presets.png" width="600" alt="The preset picker">
 
 A preset never overwrites your settings. While `off`, `lite`, `full` or `max` is selected, only those five rows are greyed out and show the preset's values; pressing Enter on one does nothing. Every other option (the appearance settings, Expand ongoing tool call and so on) stays yours and stays editable, as long as the setting above it is on (a preset that turns a row off also hides the settings under it). Your own values are kept and come back when you choose `custom`. The first time you choose `custom`, it starts from `lite`.
 
@@ -75,10 +75,10 @@ Settings apply to existing conversation history and are saved globally. If a sym
 
 Turn off **Shrink output blocks to one line** to restore native tool cards and thinking, or **Shrink tool call output** for tool cards only. Or choose the `off` preset.
 
-To disable the extension completely, run `pi config`, disable pi-minimalist, and restart Pi
+To disable the extension completely, run `pi config`, disable pi-minimalist, and restart Pi.
 
 ## Compatibility
 
-Tested with Pi **1.9.0**. Pi updates can affect rendering compatibility; [report a problem](https://github.com/EviHex/pi-minimalist/issues) with your Pi version, terminal, and a screenshot.
+Tested with Pi **1.9.1**. Pi updates can affect rendering compatibility; [report a problem](https://github.com/EviHex/pi-minimalist/issues) with your Pi version, terminal, and a screenshot.
 
 [MIT licensed](LICENSE).

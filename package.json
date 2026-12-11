@@ -25,6 +25,10 @@
     "index.ts",
     "src/",
     "README.md",
+    "README.zh-CN.md",
+    "README.fr.md",
+    "docs/click.png",
+    "docs/presets.png",
     "LICENSE"
   ],
   "peerDependencies": {

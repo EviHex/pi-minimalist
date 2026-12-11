@@ -36,7 +36,7 @@ Redémarrez Pi : les appels d'outils s'affichent en lignes compactes. Aucune con
 
 Lancez **`/minimalist`** pour modifier les réglages en direct. Les réglages sont rangés en trois sections titrées. Des lignes en arbre montrent quel réglage dépend de quel autre, et un sous-réglage n'apparaît que lorsque le réglage au-dessus de lui est activé :
 
-- **Apparence** : le jeu de symboles (Unicode ou ASCII), la barre colorée à gauche de chaque ligne et la durée d'exécution des appels d'outils.
+- **Appearance** (apparence) : le jeu de symboles (Unicode ou ASCII), la barre colorée à gauche de chaque ligne et la durée d'exécution des appels d'outils.
 - **One-line rows** (affichage sur une ligne) : **Shrink output blocks to one line** affiche les appels d'outils et la réflexion sur une seule ligne. En dessous, choisissez quels outils gardent leur propre carte (**Excluded tools** : tapez pour chercher, puis Entrée sur un outil pour le basculer), comment s'affiche un appel d'outil en cours (fusionné avec les autres, sur sa propre ligne, ou déplié comme avec Ctrl+O), et, sous **Shrink thinking output**, si la réflexion est dépliée pendant sa génération. Les deux peuvent garder cet affichage quelques secondes après la fin (3 s par défaut).
 - **Merging rows** (fusion des lignes) : **Merge consecutive rows into one** les fusionne en un seul résumé, par exemple `read ×2, edit ×1`. En dessous, **Show only the final reply** (n'afficher que la réponse finale) garde la dernière réponse au premier plan et replie tout ce qui la précède en temps de travail ou en nombre d'outils. **Apply only to earlier turns** (seulement pour les tours précédents) garde le tour en cours entièrement visible jusqu'à votre prochain prompt.
 
@@ -81,6 +81,6 @@ Pour désactiver complètement l'extension, lancez `pi config`, désactivez pi-m
 
 ## Compatibilité
 
-Testé avec Pi **1.9.0**. Les mises à jour de Pi peuvent affecter la compatibilité du rendu ; [signalez un problème](https://github.com/EviHex/pi-minimalist/issues) en indiquant votre version de Pi, votre terminal et une capture d'écran.
+Testé avec Pi **1.9.1**. Les mises à jour de Pi peuvent affecter la compatibilité du rendu ; [signalez un problème](https://github.com/EviHex/pi-minimalist/issues) en indiquant votre version de Pi, votre terminal et une capture d'écran.
 
 [Licence MIT](LICENSE).

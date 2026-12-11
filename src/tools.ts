@@ -31,10 +31,10 @@ const mcpTools = new Set<string>();
  * that). It is real information: a bare
  * `atlassian_getConfluencePage` row does not tell you it crossed an MCP server.
  */
-export function refreshMcpTools(tools: { name: string; sourceInfo: { path: string } }[]): void {
+export function refreshMcpTools(tools: { name: string; sourceInfo?: { path?: string } }[]): void {
   mcpTools.clear();
   for (const tool of tools) {
-    if (tool.sourceInfo.path.includes("pi-mcp-adapter")) mcpTools.add(tool.name);
+    if (tool.sourceInfo?.path?.includes("pi-mcp-adapter")) mcpTools.add(tool.name);
   }
 }
 

@@ -18,7 +18,7 @@ import { fakeTimers } from "./test-support.ts";
 
 const PI_ROOT = process.env.PI_ROOT;
 
-function plain(line: string): string {
+function stripAnsi(line: string): string {
   // eslint-disable-next-line no-control-regex
   return line.replace(/\x1b\[[0-9;]*m/g, "").replace(/\x1b\][^\x07]*\x07/g, "");
 }
@@ -73,8 +73,8 @@ function install(
 }
 
 const linesOf = (item: { render(width: number): readonly string[] }, width = 80) =>
-  item.render(width).map(plain).map((line: string) => line.trimEnd());
-const textOf = (item: { render(width: number): readonly string[] }) => item.render(80).map(plain).join("\n");
+  item.render(width).map(stripAnsi).map((line: string) => line.trimEnd());
+const textOf = (item: { render(width: number): readonly string[] }) => item.render(80).map(stripAnsi).join("\n");
 
 function fakeUi() {
   return { requestRender() {}, invalidate() {} };
@@ -220,8 +220,8 @@ describe("runtime core patches against real Pi components", { skip: PI_ROOT ? fa
               if (!compact) {
                 assert.deepEqual(actual, native.render(width), `native: hidden=${hidden}, streaming=${streaming}`);
               } else if (hidden) {
-                assert.match(actual.map(plain).join("\n"), /▌ [✓•] think/);
-                assert.ok(!actual.map(plain).join("\n").includes("Native thinking label"));
+                assert.match(actual.map(stripAnsi).join("\n"), /▌ [✓•] think/);
+                assert.ok(!actual.map(stripAnsi).join("\n").includes("Native thinking label"));
               }
             }
           }
@@ -267,7 +267,7 @@ describe("runtime core patches against real Pi components", { skip: PI_ROOT ? fa
     const { components, newAssistant } = await loadPi();
     const shared = install(components, { groupToolRuns: true }, "assistant");
     const rows = ["one", "two"].map((thinking) => newAssistant(assistantMessage([{ type: "thinking", thinking }])));
-    const render = () => rows.flatMap((row) => row.render(80)).map(plain).map((line: string) => line.trimEnd());
+    const render = () => rows.flatMap((row) => row.render(80)).map(stripAnsi).map((line: string) => line.trimEnd());
     const native = render();
     assert.deepEqual(native, ["", " Thinking...", "", " Thinking..."]);
     shared.config.set("thinkingAsToolCall", true);
@@ -417,11 +417,11 @@ describe("runtime core patches against real Pi components", { skip: PI_ROOT ? fa
       [],
     );
 
-    const colors = (lines: string[]) =>
+    const colors = (lines: readonly string[]) =>
       new Set(lines.flatMap((line) => [...line.matchAll(/\x1b\[[0-9;]*m/g)].map((match) => match[0])));
     const rendered = component.render(80);
-    const heading = rendered.find((line: string) => plain(line).includes("Heading")) ?? "";
-    const body = rendered.find((line: string) => plain(line).includes("plain text")) ?? "";
+    const heading = rendered.find((line: string) => stripAnsi(line).includes("Heading")) ?? "";
+    const body = rendered.find((line: string) => stripAnsi(line).includes("plain text")) ?? "";
     // The all-purple theme means the heading carries no color the body lacks.
     const extra = [...colors([heading])].filter((code) => !colors([body]).has(code) && code !== "\x1b[1m");
     assert.deepEqual(extra, [], `heading kept token colors: ${JSON.stringify(heading)}`);
@@ -467,7 +467,7 @@ describe("runtime core patches against real Pi components", { skip: PI_ROOT ? fa
     assert.equal(proseSummary[0], "");
     assert.match(proseSummary[1], /Worked for/);
 
-    const combined = [first, second, final].flatMap((item) => item.render(80)).map(plain).join("\n");
+    const combined = [first, second, final].flatMap((item) => item.render(80)).map(stripAnsi).join("\n");
     assert.ok(!combined.includes("first progress note"), combined);
     assert.ok(!combined.includes("second progress note"), combined);
     assert.ok(combined.includes("Worked for"), combined);
@@ -528,7 +528,7 @@ describe("runtime core patches against real Pi components", { skip: PI_ROOT ? fa
       newProse("old progress two", "toolUse", thought),
       newProse("FINAL TWO", "stop"),
     ];
-    const text = rows.flatMap((row) => row.render(80)).map(plain).join("\n");
+    const text = rows.flatMap((row) => row.render(80)).map(stripAnsi).join("\n");
 
     assert.ok(!text.includes("old progress one"), text);
     assert.ok(!text.includes("old progress two"), text);
@@ -562,7 +562,7 @@ describe("runtime core patches against real Pi components", { skip: PI_ROOT ? fa
       newProse("busy two", "toolUse", [{ type: "thinking", thinking: "thought" }]),
       newProse("FINAL TWO", "stop"),
     ];
-    const text = rows.flatMap((row) => row.render(80)).map(plain).join("\n");
+    const text = rows.flatMap((row) => row.render(80)).map(stripAnsi).join("\n");
 
     assert.ok(text.includes("quiet one"), text);
     assert.ok(text.includes("FINAL ONE"), text);
@@ -607,7 +607,7 @@ describe("runtime core patches against real Pi components", { skip: PI_ROOT ? fa
     for (const row of rows) row.render(80);
     const visible = rows
       .flatMap((row) => row.render(80))
-      .map(plain)
+      .map(stripAnsi)
       .map((line: string) => line.trimEnd())
       .filter((line: string) => line !== "");
 
@@ -634,7 +634,7 @@ describe("runtime core patches against real Pi components", { skip: PI_ROOT ? fa
       for (const item of items) item.render(80);
       return items
         .flatMap((item) => item.render(80))
-        .map(plain)
+        .map(stripAnsi)
         .map((line: string) => line.trimEnd())
         .filter((line: string) => line !== "");
     }
@@ -770,7 +770,7 @@ describe("runtime core patches against real Pi components", { skip: PI_ROOT ? fa
       return row;
     });
     const visible = () =>
-      rows.flatMap((row) => row.render(80)).map(plain).map((line: string) => line.trimEnd()).filter(Boolean);
+      rows.flatMap((row) => row.render(80)).map(stripAnsi).map((line: string) => line.trimEnd()).filter(Boolean);
     visible(); // first pass registers both rows
     assert.deepEqual(visible(), [" ▌ ✓ read ×2"]);
 
@@ -921,7 +921,7 @@ describe("runtime core patches against real Pi components", { skip: PI_ROOT ? fa
     const row = folded.findIndex((line: string) => line.includes("Worked for"));
     assert.equal(chat.click(row)?.handled, true, "the summary opens the run");
 
-    const order = (lines: string[]) => lines.filter((line) => /Expanded|think|ponder|second note/.test(line));
+    const order = (lines: readonly string[]) => lines.filter((line) => /Expanded|think|ponder|second note/.test(line));
     const opened = chat.lines();
     assert.match(order(opened)[0], /▾ Expanded/);
     assert.match(order(opened)[1], /think/);
@@ -969,7 +969,7 @@ describe("runtime core patches against real Pi components", { skip: PI_ROOT ? fa
     row.updateResult({ content: [{ type: "text", text: "out" }], details: {} });
 
     for (const item of [expandedThinking, row]) item.render(80);
-    const text = [expandedThinking, row].flatMap((item) => item.render(80)).map(plain).join("\n");
+    const text = [expandedThinking, row].flatMap((item) => item.render(80)).map(stripAnsi).join("\n");
 
     assert.ok(text.includes("visible reasoning"), text);
     // A lone foldable row is left alone, and thinking was never counted into it.
@@ -991,19 +991,19 @@ describe("runtime core patches against real Pi components", { skip: PI_ROOT ? fa
       return row;
     };
     const row = makeRow("live-read");
-    const compact = row.render(80).map(plain);
+    const compact = row.render(80).map(stripAnsi);
     assert.ok(compact.join("\n").includes("▌ ✓ read src/a.ts"));
     assert.ok(compact.join("\n").includes("file body"), "expanded content must survive");
 
     shared.config.set("compactToolRows", false);
     const nativeRow = makeRow("native-read");
-    assert.deepEqual(row.render(80).map(plain), nativeRow.render(80).map(plain));
+    assert.deepEqual(row.render(80).map(stripAnsi), nativeRow.render(80).map(stripAnsi));
     assert.ok(!textOf(row).includes("▌ ✓ read"));
     assert.equal(row.expanded, true);
 
     shared.config.set("compactToolRows", true);
-    assert.deepEqual(row.render(80).map(plain), compact);
-    assert.deepEqual(nativeRow.render(80).map(plain), compact, "a row first built native must also switch live");
+    assert.deepEqual(row.render(80).map(stripAnsi), compact);
+    assert.deepEqual(nativeRow.render(80).map(stripAnsi), compact, "a row first built native must also switch live");
     assert.equal(row.expanded, true);
     assert.equal(row.children.length, 2, "swapping shells must not retain detached containers");
   });
@@ -1049,12 +1049,12 @@ describe("runtime core patches against real Pi components", { skip: PI_ROOT ? fa
     assert.ok(textOf(row).includes("▌ ✓ custom_self run"));
 
     shared.config.set("excludeTools", ["custom_self"]);
-    assert.deepEqual(row.render(80).map(plain), ["", "native self call", "native self result"]);
+    assert.deepEqual(row.render(80).map(stripAnsi), ["", "native self call", "native self result"]);
     assert.equal(row.children[1], row.selfRenderContainer);
     shared.config.set("excludeTools", []);
     assert.ok(textOf(row).includes("▌ ✓ custom_self run"));
     shared.config.set("excludeTools", ["custom_self"]);
-    assert.deepEqual(row.render(80).map(plain), ["", "native self call", "native self result"]);
+    assert.deepEqual(row.render(80).map(stripAnsi), ["", "native self call", "native self result"]);
     assert.deepEqual(firstNativeComponents, [undefined, undefined], "native call cache must not reuse a compact row");
     assert.deepEqual(firstNativeResults, [undefined, undefined], "native result cache must not reuse a compact row");
     assert.equal(row.children.length, 2);

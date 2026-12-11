@@ -192,6 +192,11 @@ export class Painter {
     return { gutter: this.config.get("gutter") ? "   " : "", text: this.theme.fg("muted", text) };
   }
 
+  /** Paint text in the configured thinking hue (used by expanded thinking Markdown). */
+  thinkingHue(text: string): string {
+    return this.theme.fg(this.config.tokens().thinking, text);
+  }
+
   private counts(counts: Count[], color: ThemeColor): string {
     const tokens = this.config.tokens();
     const glyphs = this.config.glyphs();

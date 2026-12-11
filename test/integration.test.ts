@@ -34,13 +34,13 @@ describe("installed Pi integration", { skip: PI_ROOT ? false : "PI_ROOT not set"
     initTheme("dark", false);
 
     const notices: [string, string][] = [];
-    const screens: { render(width: number): string[] }[] = [];
+    const screens: { render(width: number): readonly string[] }[] = [];
     const ctx = {
       hasUI: true,
       mode: "tui",
       ui: {
         notify: (message: string, level: string) => notices.push([message, level]),
-        custom: async (factory: (tui: unknown, theme: unknown, keys: unknown, done: () => void) => { render(width: number): string[] }) => {
+        custom: async (factory: (tui: unknown, theme: unknown, keys: unknown, done: () => void) => { render(width: number): readonly string[] }) => {
           screens.push(factory(undefined, undefined, undefined, () => {}));
         },
       },

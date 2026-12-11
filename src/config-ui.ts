@@ -367,7 +367,7 @@ function sectionTitle(name: string, rule: string, width: number, paint: (text: s
 }
 
 function isBasicKey(id: string): id is BasicKey {
-  return (BASIC_KEYS as string[]).includes(id);
+  return (BASIC_KEYS as readonly string[]).includes(id);
 }
 
 const LINGER_CHOICES: [BasicValue, string][] = LINGER_SECONDS.map((seconds) => [seconds, `${seconds}s`]);

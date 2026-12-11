@@ -10,7 +10,7 @@ type Item = {
   description?: string;
   currentValue: string;
   values?: string[];
-  submenu?: (current: string, done: (selected?: string) => void) => { render(w: number): string[] };
+  submenu?: (current: string, done: (selected?: string) => void) => { render(w: number): readonly string[] };
 };
 
 /**
